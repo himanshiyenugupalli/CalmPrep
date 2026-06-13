@@ -37,7 +37,11 @@ function ChatThread() {
 
   useEffect(() => {
     if (!user) return;
-    setInitial(loadMessages(user.id, threadId));
+    let mounted = true;
+    loadMessages(user.id, threadId).then((msgs) => {
+      if (mounted) setInitial(msgs);
+    });
+    return () => { mounted = false; };
   }, [threadId, user?.id]);
 
   const transport = useMemo(

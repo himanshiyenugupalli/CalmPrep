@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { LogOut } from "lucide-react";
-import { setStoredProfile } from "@/lib/auth";
+import { supabase } from "@/integrations/supabase/client";
 import type { ReactNode } from "react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { LogoMark } from "@/components/logo";
@@ -8,8 +8,8 @@ import { LogoMark } from "@/components/logo";
 export function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
 
-  function signOut() {
-    setStoredProfile(null);
+  async function signOut() {
+    await supabase.auth.signOut();
     navigate({ to: "/auth", replace: true });
   }
 

@@ -18,9 +18,10 @@ function ChatLayout() {
   const [threads, setThreads] = useState<ChatThread[]>([]);
   const [loaded, setLoaded] = useState(false);
 
-  function refresh() {
+  async function refresh() {
     if (!user) return;
-    setThreads(listThreads(user.id));
+    const t = await listThreads(user.id);
+    setThreads(t);
     setLoaded(true);
   }
 
@@ -36,18 +37,18 @@ function ChatLayout() {
     // eslint-disable-next-line
   }, [user, loaded, activeId, threads]);
 
-  function newThread() {
+  async function newThread() {
     if (!user) return;
-    const t = createThread(user.id);
+    const t = await createThread(user.id);
     setThreads((prev) => [t, ...prev]);
     navigate({ to: "/chat/$threadId", params: { threadId: t.id } });
   }
 
-  function handleDelete(id: string, e: React.MouseEvent) {
+  async function handleDelete(id: string, e: React.MouseEvent) {
     e.preventDefault();
     e.stopPropagation();
     if (!user) return;
-    removeThread(user.id, id);
+    await removeThread(user.id, id);
     setThreads((prev) => prev.filter((x) => x.id !== id));
     if (activeId === id) navigate({ to: "/chat" });
   }

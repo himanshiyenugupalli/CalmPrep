@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { EXAMS, getStoredProfile, setStoredProfile, type Profile } from "@/lib/auth";
+import { EXAMS, useSession } from "@/lib/auth";
+import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -16,30 +17,14 @@ export const Route = createFileRoute("/auth")({
   component: AuthPage,
 });
 
-const ACCOUNTS_KEY = "calmprep.accounts";
-
-type StoredAccount = Profile & { password: string };
-
-function loadAccounts(): StoredAccount[] {
-  try {
-    const raw = localStorage.getItem(ACCOUNTS_KEY);
-    return raw ? (JSON.parse(raw) as StoredAccount[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveAccounts(list: StoredAccount[]) {
-  localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(list));
-}
-
 function AuthPage() {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
+  const { user } = useSession();
 
   useEffect(() => {
-    if (getStoredProfile()) navigate({ to: "/chat" });
-  }, [navigate]);
+    if (user) navigate({ to: "/chat" });
+  }, [user, navigate]);
 
   // Sign in
   const [siEmail, setSiEmail] = useState("");
@@ -52,43 +37,64 @@ function AuthPage() {
   const [suPass2, setSuPass2] = useState("");
   const [exam, setExam] = useState<string>("");
 
-  function handleSignIn(e: React.FormEvent) {
+  async function handleSignIn(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
-    const accounts = loadAccounts();
-    const found = accounts.find(
-      (a) => a.email?.toLowerCase() === siEmail.toLowerCase() && a.password === siPass,
-    );
+    const { error } = await supabase.auth.signInWithPassword({
+      email: siEmail,
+      password: siPass,
+    });
     setLoading(false);
-    if (!found) return toast.error("Invalid email or password");
-    const { password: _pw, ...profile } = found;
-    setStoredProfile(profile);
-    toast.success(`Welcome back, ${profile.full_name?.split(" ")[0] || "friend"} 🌿`);
+    
+    if (error) {
+      return toast.error(error.message);
+    }
+    toast.success("Welcome back 🌿");
     navigate({ to: "/chat" });
   }
 
-  function handleSignUp(e: React.FormEvent) {
+  async function handleSignUp(e: React.FormEvent) {
     e.preventDefault();
     if (suPass !== suPass2) return toast.error("Passwords don't match");
     if (!exam) return toast.error("Please choose your exam");
     setLoading(true);
-    const accounts = loadAccounts();
-    if (accounts.some((a) => a.email?.toLowerCase() === suEmail.toLowerCase())) {
-      setLoading(false);
-      return toast.error("An account with this email already exists");
-    }
-    const account: StoredAccount = {
-      id: crypto.randomUUID(),
-      full_name: name,
+    
+    const { data, error } = await supabase.auth.signUp({
       email: suEmail,
-      exam,
-      companion_name: "Saanvi",
       password: suPass,
-    };
-    saveAccounts([...accounts, account]);
-    const { password: _pw, ...profile } = account;
-    setStoredProfile(profile);
+      options: {
+        data: {
+          full_name: name,
+          exam: exam,
+          companion_name: "Saanvi",
+        }
+      }
+    });
+    
+    if (error) {
+      setLoading(false);
+      return toast.error(error.message);
+    }
+
+    if (data.user) {
+      const { error: profileError } = await supabase.from("profiles").upsert({
+        id: data.user.id,
+        full_name: name,
+        exam: exam,
+        companion_name: "Saanvi",
+      });
+      if (profileError) {
+         console.error(profileError);
+      }
+    }
+    
     setLoading(false);
+    
+    if (!data.session) {
+      toast.error("Account created! Please either confirm your email, or disable 'Confirm Email' in your Supabase Auth settings.");
+      return;
+    }
+    
     toast.success("Welcome to CalmPrep ✨");
     navigate({ to: "/chat" });
   }
@@ -196,7 +202,7 @@ function AuthPage() {
             </Tabs>
 
             <p className="mt-5 text-center text-xs text-muted-foreground">
-              Your info is stored locally on this device for now.
+              Your info is securely stored in Supabase.
             </p>
           </div>
         </div>

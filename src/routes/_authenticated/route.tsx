@@ -1,7 +1,7 @@
 import { createFileRoute, Outlet, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { AppShell } from "@/components/app-shell";
-import { getStoredProfile } from "@/lib/auth";
+import { useSession } from "@/lib/auth";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -10,15 +10,16 @@ export const Route = createFileRoute("/_authenticated")({
 
 function AuthenticatedLayout() {
   const navigate = useNavigate();
-  const [ready, setReady] = useState(false);
+  const { user, loading } = useSession();
+
   useEffect(() => {
-    if (!getStoredProfile()) {
+    if (!loading && !user) {
       navigate({ to: "/auth", replace: true });
-      return;
     }
-    setReady(true);
-  }, [navigate]);
-  if (!ready) return null;
+  }, [loading, user, navigate]);
+
+  if (loading || !user) return null;
+
   return (
     <AppShell>
       <Outlet />

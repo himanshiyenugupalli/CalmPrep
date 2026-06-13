@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
 
 export type Profile = {
   id: string;
@@ -8,48 +9,66 @@ export type Profile = {
   email?: string;
 };
 
-const PROFILE_KEY = "calmprep.profile";
-
 export const EXAMS = ["NEET", "JEE", "CUET", "CAT", "GATE", "UPSC", "Others"] as const;
-
-export function getStoredProfile(): Profile | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = localStorage.getItem(PROFILE_KEY);
-    return raw ? (JSON.parse(raw) as Profile) : null;
-  } catch {
-    return null;
-  }
-}
-
-export function setStoredProfile(p: Profile | null) {
-  if (typeof window === "undefined") return;
-  if (p) localStorage.setItem(PROFILE_KEY, JSON.stringify(p));
-  else localStorage.removeItem(PROFILE_KEY);
-  window.dispatchEvent(new Event("calmprep:profile"));
-}
 
 export function useSession() {
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [user, setUser] = useState<{ id: string; email?: string } | null>(null);
   const [loading, setLoading] = useState(true);
+
   useEffect(() => {
-    setProfile(getStoredProfile());
-    setLoading(false);
-    const onChange = () => setProfile(getStoredProfile());
-    window.addEventListener("calmprep:profile", onChange);
-    window.addEventListener("storage", onChange);
+    let mounted = true;
+
+    async function getSession() {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.user && mounted) {
+          setUser({ id: session.user.id, email: session.user.email });
+          await fetchProfile(session.user.id);
+        } else if (mounted) {
+          setUser(null);
+          setProfile(null);
+        }
+      } catch (error) {
+        console.error("Error getting session:", error);
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    }
+
+    async function fetchProfile(userId: string) {
+      const { data, error } = await supabase.from("profiles").select("*").eq("id", userId).single();
+      if (!error && data && mounted) {
+        setProfile(data as Profile);
+      }
+    }
+
+    getSession();
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
+      if (session?.user && mounted) {
+        setUser({ id: session.user.id, email: session.user.email });
+        await fetchProfile(session.user.id);
+      } else if (mounted) {
+        setUser(null);
+        setProfile(null);
+      }
+      if (mounted) setLoading(false);
+    });
+
     return () => {
-      window.removeEventListener("calmprep:profile", onChange);
-      window.removeEventListener("storage", onChange);
+      mounted = false;
+      subscription.unsubscribe();
     };
   }, []);
+
   return {
     profile,
-    user: profile ? { id: profile.id } : null,
+    user,
     loading,
   };
 }
 
-export function useProfile(_user?: unknown): Profile | null {
+export function useProfile(): Profile | null {
   return useSession().profile;
 }

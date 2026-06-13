@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { getStoredProfile } from "@/lib/auth";
+import { useSession } from "@/lib/auth";
 
 export const Route = createFileRoute("/")({
   ssr: false,
@@ -9,8 +9,12 @@ export const Route = createFileRoute("/")({
 
 function IndexRedirect() {
   const navigate = useNavigate();
+  const { user, loading } = useSession();
+
   useEffect(() => {
-    navigate({ to: getStoredProfile() ? "/chat" : "/auth", replace: true });
-  }, [navigate]);
+    if (!loading) {
+      navigate({ to: user ? "/chat" : "/auth", replace: true });
+    }
+  }, [user, loading, navigate]);
   return null;
 }
