@@ -1,0 +1,6 @@
+[build]
+  command = "npm run build"
+
+[build.environment]
+  NITRO_PRESET = "netlify"
+  NODE_OPTIONS = "--max-old-space-size=4096"
