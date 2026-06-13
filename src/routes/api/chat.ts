@@ -1,4 +1,4 @@
-import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
+import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createFileRoute } from "@tanstack/react-router";
 import { convertToModelMessages, streamText, type UIMessage } from "ai";
 
@@ -36,16 +36,14 @@ export const Route = createFileRoute("/api/chat")({
         if (!Array.isArray(messages)) {
           return new Response("Messages are required", { status: 400 });
         }
-        const key = process.env.OLLAMA_API_KEY || "";
-        const baseURL = process.env.OLLAMA_BASE_URL || "http://127.0.0.1:11434/v1";
+        const key = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+        if (!key) return new Response("Missing GOOGLE_GENERATIVE_AI_API_KEY", { status: 500 });
 
-        const ollama = createOpenAICompatible({
-          name: "ollama",
-          baseURL,
-          headers: { Authorization: `Bearer ${key}` },
+        const google = createGoogleGenerativeAI({
+          apiKey: key,
         });
 
-        const model = ollama("llama3");
+        const model = google("gemini-2.5-flash");
 
         const result = streamText({
           model,
