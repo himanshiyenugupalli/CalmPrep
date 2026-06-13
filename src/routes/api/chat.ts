@@ -1,4 +1,4 @@
-import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
+import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { createFileRoute } from "@tanstack/react-router";
 import { convertToModelMessages, streamText, type UIMessage } from "ai";
 
@@ -36,11 +36,16 @@ export const Route = createFileRoute("/api/chat")({
         if (!Array.isArray(messages)) {
           return new Response("Messages are required", { status: 400 });
         }
-        const key = process.env.LOVABLE_API_KEY;
-        if (!key) return new Response("Missing LOVABLE_API_KEY", { status: 500 });
+        const key = process.env.OLLAMA_API_KEY || "";
+        const baseURL = process.env.OLLAMA_BASE_URL || "http://127.0.0.1:11434/v1";
 
-        const gateway = createLovableAiGatewayProvider(key);
-        const model = gateway("google/gemini-3-flash-preview");
+        const ollama = createOpenAICompatible({
+          name: "ollama",
+          baseURL,
+          headers: { Authorization: `Bearer ${key}` },
+        });
+
+        const model = ollama("llama3");
 
         const result = streamText({
           model,
