@@ -3,4 +3,4 @@
 
 [build.environment]
   NITRO_PRESET = "netlify"
-  NODE_OPTIONS = "--max-old-space-size=4096"
+  NODE_OPTIONS = "--max-old-space-size=8192"
